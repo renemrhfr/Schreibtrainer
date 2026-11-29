@@ -20,7 +20,8 @@ enum Theme {
     // SwiftUI colors
     static let paper = Color(uiPaper)
     static let paperShade = Color(uiPaperShade)
-    static let cover = Color(dynamic(0xE2CCA2, 0x2A241C))
+    static let uiCover = dynamic(0xE2CCA2, 0x2A241C)
+    static let cover = Color(uiCover)
     static let ink = Color(uiInk)
     static let inkSoft = Color(dynamic(0x7A6248, 0xAD9C80))
     static let accent = Color(uiAccent)

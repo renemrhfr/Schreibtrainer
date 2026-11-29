@@ -92,7 +92,7 @@ struct TableOfContents: View {
             .foregroundStyle(Theme.ink)
         }
         .overlay(alignment: .leading) { spine }
-        .background(Parchment(base: UIColor(Theme.cover)).ignoresSafeArea())
+        .background(Parchment(base: Theme.uiCover).ignoresSafeArea())
     }
 
     /// Stitched spine on the left edge.
