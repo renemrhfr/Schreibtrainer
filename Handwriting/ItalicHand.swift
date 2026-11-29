@@ -22,12 +22,16 @@ struct TemplateStroke {
 enum HandStyle {
     static let key = "joinedHand"
     static var joined: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    /// Left-handers write upright: the model uses 0° slant and slant direction isn't judged.
+    static let leftHandedKey = "leftHanded"
+    static var leftHanded: Bool { UserDefaults.standard.bool(forKey: leftHandedKey) }
 }
 
 /// Print-italic handwriting model: separate letters with small exit hooks, slightly slanted.
 /// Joins are optional (in the tradition of Getty-Dubay / Barchowsky italic).
 enum ItalicHand {
-    static let slantDegrees: CGFloat = 5
+    static var slantDegrees: CGFloat { HandStyle.leftHanded ? 0 : 5 }
     static var slant: CGFloat { slantDegrees * .pi / 180 }
     /// Letters are drawn a bit wider and rounder than a calligraphic italic.
     static let widthScale: CGFloat = 1.15

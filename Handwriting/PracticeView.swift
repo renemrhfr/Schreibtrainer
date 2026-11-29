@@ -47,6 +47,7 @@ struct PracticeView: View {
     @State private var speaker = Speaker()
     @State private var stampCount = 0
     @AppStorage(HandStyle.key) private var joinedPreference = false
+    @AppStorage(HandStyle.leftHandedKey) private var leftHanded = false
 
     /// Chapter IV practises joins; everywhere else your chosen style applies.
     private var joined: Bool { item.lessonID.hasPrefix("j") || joinedPreference }
@@ -58,6 +59,7 @@ struct PracticeView: View {
             WritingCanvas(drawing: $drawing,
                           templateText: item.kind == .trace ? repeated(item.text) : nil,
                           joined: joined,
+                          leftHanded: leftHanded,
                           animateStrokeCount: firstRepetitionStrokes,
                           animateToken: animateToken,
                           store: store,
@@ -122,11 +124,16 @@ struct PracticeView: View {
 
     private var tipLabel: some View {
         Label {
-            Text(item.tip).font(Theme.serif(.callout).italic()).foregroundStyle(Theme.ink)
+            Text(tipText).font(Theme.serif(.callout).italic()).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent).boil(amplitude: 0.7, scale: 6)
         }
+    }
+
+    private var tipText: String {
+        guard leftHanded, item.lessonID.hasPrefix("w") else { return item.tip }
+        return item.tip + " Linkshänder: Handgelenk unter der Zeile statt darüber abknicken, iPad leicht im Uhrzeigersinn drehen, Stift 2–3 cm hinter der Spitze halten."
     }
 
     private var meterViews: some View {
@@ -145,7 +152,7 @@ struct PracticeView: View {
                     .buttonStyle(.bordered)
             }
             if showText {
-                ModelTextView(text: item.text, joined: joined)
+                ModelTextView(text: item.text, joined: joined, leftHanded: leftHanded)
             } else {
                 Text("Text verborgen – schreib, was du hörst.")
                     .foregroundStyle(.secondary)
@@ -393,6 +400,7 @@ struct MeterBar: View {
 struct ModelTextView: View {
     let text: String
     var joined = false
+    var leftHanded = false   // part of the view's identity so the slant redraws on change
     var xHeight: CGFloat = 13
     @State private var width: CGFloat = 600
 

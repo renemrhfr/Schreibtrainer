@@ -21,6 +21,7 @@ struct WritingCanvas: UIViewRepresentable {
     @Binding var drawing: PKDrawing
     var templateText: String?
     var joined: Bool = false
+    var leftHanded: Bool = false
     /// Number of template strokes to animate when `animateToken` changes (first repetition).
     var animateStrokeCount: Int = 0
     var animateToken: Int = 0
@@ -82,9 +83,10 @@ struct WritingCanvas: UIViewRepresentable {
             canvas.drawing = drawing
         }
         guard let g = context.coordinator.guides else { return }
-        if g.templateText != templateText || g.joined != joined {
+        if g.templateText != templateText || g.joined != joined || g.leftHanded != leftHanded {
             g.templateText = templateText
             g.joined = joined
+            g.leftHanded = leftHanded
             g.setNeedsDisplay()
         }
         if context.coordinator.lastAnimateToken != animateToken {
@@ -112,6 +114,7 @@ struct WritingCanvas: UIViewRepresentable {
 final class GuideView: UIView {
     var templateText: String?
     var joined = false
+    var leftHanded = false
     var onLayout: ([TemplateStroke]) -> Void = { _ in }
     private var strokes: [TemplateStroke] = []
     private var animationLayers: [CAShapeLayer] = []

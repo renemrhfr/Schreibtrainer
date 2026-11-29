@@ -40,6 +40,7 @@ struct TableOfContents: View {
     @Binding var selection: Destination?
     @Binding var showProgress: Bool
     @AppStorage(HandStyle.key) private var joined = false
+    @AppStorage(HandStyle.leftHandedKey) private var leftHanded = false
 
     var body: some View {
         ScrollView {
@@ -57,7 +58,7 @@ struct TableOfContents: View {
                 }
                 .padding(.top, 24).padding(.bottom, 8)
 
-                VitruvianSketch()
+                VitruvianSketch(degrees: leftHanded ? 0 : 5)
                     .frame(height: 84)
                     .boil(amplitude: 1.0, scale: 12)
                     .frame(maxWidth: .infinity)
@@ -68,6 +69,13 @@ struct TableOfContents: View {
                     Text("Mit Verbindungen").tag(true)
                 }
                 .pickerStyle(.segmented)
+                .padding(.bottom, 10)
+
+                Toggle(isOn: $leftHanded) {
+                    Label("Linkshänder", systemImage: "hand.raised")
+                        .font(Theme.serif(.body))
+                }
+                .tint(Theme.accent)
                 .padding(.bottom, 18)
 
                 todayCard.padding(.bottom, 28)
@@ -198,6 +206,7 @@ private struct MirrorSubtitle: View {
 
 /// Construction sketch in red chalk: circle and square with proportion lines.
 private struct VitruvianSketch: View {
+    var degrees: Double
     var body: some View {
         Canvas { ctx, size in
             let h = size.height, cx = size.width / 2, cy = h / 2
@@ -214,12 +223,12 @@ private struct VitruvianSketch: View {
             ctx.stroke(circle, with: .color(chalk), lineWidth: 1.2)
             ctx.stroke(square, with: .color(chalk), lineWidth: 1)
             ctx.stroke(lines, with: .color(chalk.opacity(0.6)), style: StrokeStyle(lineWidth: 0.7, dash: [3, 3]))
-            // the model hand's 7° slant as a small reference
+            // the model hand's slant as a small reference
             var slant = Path()
-            let dx = tan(7 * .pi / 180) * r * 2
+            let dx = tan(degrees * .pi / 180) * r * 2
             slant.move(to: CGPoint(x: cx + r + 46, y: cy + r)); slant.addLine(to: CGPoint(x: cx + r + 46 + dx, y: cy - r))
             ctx.stroke(slant, with: .color(Theme.ink.opacity(0.5)), lineWidth: 1)
-            ctx.draw(Text("7°").font(Theme.serif(.caption2).italic()).foregroundStyle(Theme.inkSoft),
+            ctx.draw(Text("\(Int(degrees))°").font(Theme.serif(.caption2).italic()).foregroundStyle(Theme.inkSoft),
                      at: CGPoint(x: cx + r + 62 + dx, y: cy - r + 8))
         }
         .accessibilityHidden(true)
@@ -238,7 +247,7 @@ private struct Line: Shape {
     }
 }
 
-/// Start page: a line from Leonardo's notebooks (changes weekly) and the Jobs calligraphy story.
+/// Start page with a line from Leonardo's notebooks (changes weekly).
 private struct EmptyPage: View {
     /// Leonardo's own words (Italian originals are public domain; German renderings are ours).
     static let quotes: [(it: String, de: String, source: String)] = [
@@ -259,27 +268,22 @@ private struct EmptyPage: View {
     var body: some View {
         VStack(spacing: 28) {
             VStack(spacing: 12) {
-                Image(systemName: "pencil.and.scribble").font(.system(size: 52)).foregroundStyle(Theme.accent).boil(amplitude: 1.1, scale: 10).sway()
+                Image(systemName: "pencil.and.scribble").font(.system(size: 52)).foregroundStyle(Theme.accent).boil(amplitude: 1.1, scale: 10)
                 Text("Schlag eine Übung auf").font(Theme.serif(.title, weight: .semibold)).foregroundStyle(Theme.ink)
                 Text("Am besten jeden Tag mit der Tageseinheit beginnen.").font(Theme.serif(.body).italic())
                     .foregroundStyle(Theme.inkSoft)
             }
 
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Aus Leonardos Notizbüchern", systemImage: "book.closed")
+                    .font(Theme.serif(.headline, weight: .semibold)).foregroundStyle(Theme.accent)
                 Text("„\(quote.it)“").font(Theme.serif(.title3).italic()).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(quote.de).font(Theme.serif(.body)).foregroundStyle(Theme.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("— Leonardo da Vinci, \(quote.source)").font(Theme.serif(.caption).italic()).foregroundStyle(Theme.accent)
             }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 520)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Wusstest du?", systemImage: "seal").font(Theme.serif(.headline, weight: .semibold)).foregroundStyle(Theme.accent)
-                Text("Steve Jobs brach 1972 sein Studium am Reed College ab, blieb aber als Gasthörer – unter anderem im Kalligrafie-Kurs. Serifen, Abstände zwischen Buchstaben, was gute Typografie ausmacht: Jahre später floss genau das in die Schriften des ersten Macintosh ein. Gute Schrift ist kein Selbstzweck. Sie macht Gedanken lesbar.")
-                    .font(Theme.serif(.callout)).foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(18)
+            .padding(20)
             .frame(maxWidth: 520, alignment: .leading)
             .background(Theme.paper.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.accent.opacity(0.5), lineWidth: 1.2)

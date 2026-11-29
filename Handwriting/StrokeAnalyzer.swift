@@ -58,9 +58,14 @@ struct WritingFeedback {
         if let r = spacingRatio, r < 2 {
             h.append(String(format: "Wortlücken sind nur %.1f× so groß wie die Lücken zwischen Buchstaben. Buchstaben enger zusammen, zwischen Wörtern Platz für ein o.", r))
         }
-        if slantDegrees < -2 {
+        if HandStyle.leftHanded {
+            if slantDegrees < -12 {
+                h.append("Schrift kippt stark nach links (\(Int(-slantDegrees))°). Für Linkshänder ist aufrecht ideal – Papier bzw. iPad etwas im Uhrzeigersinn drehen.")
+            }
+        } else if slantDegrees < -2 {
             h.append("Schrift kippt nach links. Vorlage: \(Int(ItalicHand.slantDegrees))° nach rechts.")
-        } else if slantDeviation > 2 * Double(ItalicHand.slantDegrees) {
+        }
+        if slantDeviation > 12 {
             h.append("Neigung schwankt stark (±\(Int(slantDeviation))°). Abstriche parallel zu den Hilfslinien.")
         }
         if h.isEmpty { h.append("Sauber – Reihenfolge, Richtung und Druck passen.") }
