@@ -57,6 +57,13 @@ enum ItalicHand {
         return letters.reduce(0) { $0 + $1.width } / CGFloat(letters.count) + letterGap
     }()
 
+    /// Straight, mostly horizontal stroke (t/f crossbar, bars of A E F H, z top/bottom).
+    static func isHorizontalBar(_ pts: [CGPoint]) -> Bool {
+        guard let a = pts.first, let b = pts.last else { return false }
+        let dx = abs(b.x - a.x), dy = abs(b.y - a.y)
+        return dx > 0 && dy < dx * 0.25 && pathLength(pts) < dx * 1.1
+    }
+
     static func pathLength(_ pts: [CGPoint]) -> CGFloat {
         guard pts.count > 1 else { return 0 }
         var l: CGFloat = 0
@@ -126,7 +133,9 @@ enum ItalicHand {
                         result.append(TemplateStroke(points: sampleLine(exit, target).map(map), line: li, isJoin: true, letter: letterIndex))
                     }
                     for s in g.strokes {
-                        result.append(TemplateStroke(points: s.map { map(CGPoint(x: $0.x + cursor, y: $0.y)) },
+                        // Left-handers pull horizontal bars right to left instead of pushing them.
+                        let ordered = HandStyle.leftHanded && isHorizontalBar(s) ? Array(s.reversed()) : s
+                        result.append(TemplateStroke(points: ordered.map { map(CGPoint(x: $0.x + cursor, y: $0.y)) },
                                                      line: li, isJoin: false, letter: letterIndex))
                     }
                     letterIndex += 1

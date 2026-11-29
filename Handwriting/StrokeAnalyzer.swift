@@ -148,6 +148,8 @@ enum StrokeAnalyzer {
                 guard let ts = t.first, let te = t.last, let us = pts.first, let ue = pts.last,
                       ItalicHand.pathLength(t) > xh * 0.4 else { continue }
                 fb.matchedStrokes += 1
+                // Left-handers may pull or push horizontal bars; both directions count as correct.
+                if HandStyle.leftHanded && ItalicHand.isHorizontalBar(t) { continue }
                 let forward = dist(us, ts) + dist(ue, te)
                 let backward = dist(us, te) + dist(ue, ts)
                 if backward < forward * 0.6 { fb.reversedStrokes += 1 }
