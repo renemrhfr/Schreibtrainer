@@ -1,0 +1,3 @@
+// Signing settings. Your personal Apple Team ID lives in Local.xcconfig (not committed).
+// Copy Local.xcconfig.example to Local.xcconfig and enter your Team ID.
+#include? "Local.xcconfig"
