@@ -31,7 +31,10 @@ struct PracticeView: View {
     @State private var drawing = PKDrawing()
     @State private var canvasID = UUID()
     @State private var store = TemplateStore()
-    @State private var animateToken = 0
+    @State private var playing = false
+    @State private var recentPosture: [CGFloat] = []
+    @State private var hookWarning = false
+    @State private var lastPostureHaptic = Date.distantPast
     @State private var meters = LiveMeters()
     @State private var tense = false
     @State private var tooFast = false
@@ -55,16 +58,19 @@ struct PracticeView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            postureBanner
             if item.kind != .trace { modelArea }
             WritingCanvas(drawing: $drawing,
                           templateText: item.kind == .trace ? repeated(item.text) : nil,
                           joined: joined,
                           leftHanded: leftHanded,
                           animateStrokeCount: firstRepetitionStrokes,
-                          animateToken: animateToken,
+                          playing: $playing,
                           store: store,
                           onPressure: handlePressure,
-                          onSpeed: handleSpeed)
+                          onSpeed: handleSpeed,
+                          onPosture: handlePosture,
+                          squeezeEnabled: item.kind == .trace)
                 .id(canvasID)
                 .overlay(RoundedRectangle(cornerRadius: 4)
                     .stroke(tense ? Color.red.opacity(0.6) : tooFast ? Color.orange.opacity(0.6) : .clear, lineWidth: 6))
@@ -86,7 +92,9 @@ struct PracticeView: View {
             }
             ToolbarItemGroup {
                 if item.kind == .trace {
-                    Button { animateToken += 1 } label: { Label("Vorschreiben", systemImage: "play.circle") }
+                    Button { playing.toggle() } label: {
+                        Label(playing ? "Stopp" : "Vorschreiben", systemImage: playing ? "stop.circle" : "play.circle")
+                    }
                 }
                 Button { clear() } label: { Label("Löschen", systemImage: "trash") }
                 Button { Task { await evaluate() } } label: { Label("Auswerten", systemImage: "checkmark.seal") }
@@ -120,6 +128,18 @@ struct PracticeView: View {
         .padding(.horizontal, 24).padding(.vertical, 10)
         .background(Theme.paperShade)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.ink.opacity(0.1)).frame(height: 1) }
+    }
+
+    @ViewBuilder
+    private var postureBanner: some View {
+        if hookWarning {
+            Label("Hakenhaltung erkannt: Handgelenk unter die Zeile, Stiftende zeigt zu dir.", systemImage: "hand.raised.slash")
+                .font(Theme.serif(.callout)).foregroundStyle(Theme.accent)
+                .padding(.horizontal, 24).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.paperShade)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
     }
 
     private var tipLabel: some View {
@@ -247,6 +267,7 @@ struct PracticeView: View {
     }
 
     private func clear() {
+        playing = false
         drawing = PKDrawing()
         canvasID = UUID()
         feedback = nil
@@ -272,6 +293,20 @@ struct PracticeView: View {
         } else {
             overSince = nil
             if tense { tense = false }
+        }
+    }
+
+    /// Hook grip: the barrel points up the page instead of back towards you. Warn when most of the
+    /// last five strokes look like that.
+    private func handlePosture(_ dy: CGFloat) {
+        recentPosture = Array((recentPosture + [dy]).suffix(5))
+        let hooked = recentPosture.count >= 3 && recentPosture.filter { $0 < -0.25 }.count >= 3
+        if hooked != hookWarning {
+            withAnimation(.easeOut(duration: 0.25)) { hookWarning = hooked }
+            if hooked, Date().timeIntervalSince(lastPostureHaptic) > 20 {
+                lastPostureHaptic = Date()
+                haptics.warn()
+            }
         }
     }
 

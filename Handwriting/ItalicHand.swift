@@ -16,6 +16,8 @@ struct TemplateStroke {
     var points: [CGPoint]
     var line: Int
     var isJoin: Bool
+    /// Running index of the letter this stroke belongs to (a join belongs to the letter it leads into).
+    var letter: Int = 0
 }
 
 /// User preference: model hand with or without joins (chapter IV always joins).
@@ -102,6 +104,7 @@ enum ItalicHand {
 
         let shear = tan(slant)
         var result: [TemplateStroke] = []
+        var letterIndex = 0
         for (li, lineWords) in lines.enumerated() where li < maxLines {
             let baseline = lineSpacing * 0.75 + CGFloat(li) * lineSpacing
             func map(_ p: CGPoint) -> CGPoint {
@@ -120,12 +123,13 @@ enum ItalicHand {
                     prev = ch
                     if joinsHere, let exit = prevExit, let first = g.strokes.first?.first {
                         let target = CGPoint(x: first.x + cursor, y: first.y)
-                        result.append(TemplateStroke(points: sampleLine(exit, target).map(map), line: li, isJoin: true))
+                        result.append(TemplateStroke(points: sampleLine(exit, target).map(map), line: li, isJoin: true, letter: letterIndex))
                     }
                     for s in g.strokes {
                         result.append(TemplateStroke(points: s.map { map(CGPoint(x: $0.x + cursor, y: $0.y)) },
-                                                     line: li, isJoin: false))
+                                                     line: li, isJoin: false, letter: letterIndex))
                     }
+                    letterIndex += 1
                     prevExit = g.joinsOut ? g.strokes[0].last.map { CGPoint(x: $0.x + cursor, y: $0.y) } : nil
                     cursor += g.width
                 }
