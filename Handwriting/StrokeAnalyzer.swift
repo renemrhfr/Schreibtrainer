@@ -22,6 +22,8 @@ struct WritingFeedback {
     var legibility: Double?
     /// Typical gap between words divided by typical gap between letters (model hand: about 4).
     var spacingRatio: Double?
+    /// Copy/dictation lessons: target words the recognizer did not read as written.
+    var misreadWords: [(expected: String, read: String?)] = []
 
     /// Form: 0 x-heights deviation = 100, half an x-height or more = 0.
     var formScore: Double? { formDeviation.map { max(0, 1 - $0 / 0.5) * 100 } }
@@ -34,12 +36,19 @@ struct WritingFeedback {
 
     /// Main result (form when tracing, legibility otherwise) weighted 70 %, stroke flow 30 %.
     var score: Int {
-        let main = formScore ?? legibility.map { $0 * 100 } ?? flowScore
+        // Legibility squared: every misread letter costs noticeably (90 % read → 81 points).
+        let main = formScore ?? legibility.map { $0 * $0 * 100 } ?? flowScore
         return Int((main * 0.7 + flowScore * 0.3).rounded())
     }
 
     func hints(baseline: PersonalBaseline) -> [String] {
         var h: [String] = []
+        if !misreadWords.isEmpty {
+            let list = misreadWords.prefix(4).map { w in
+                w.read.map { "„\(w.expected)“ als „\($0)“" } ?? "„\(w.expected)“ nicht erkannt"
+            }.joined(separator: ", ")
+            h.append("Text weicht ab: \(list). Diese Wörter deutlicher bzw. vollständig schreiben.")
+        }
         if backtracks > 0 {
             h.append("\(backtracks) Strich(e) nachträglich gesetzt (i-Punkt, t-Strich, Umlaut oder Korrektur). Direkt nach dem Buchstaben setzen.")
         }
@@ -65,7 +74,7 @@ struct WritingFeedback {
         } else if slantDegrees < -2 {
             h.append("Schrift kippt nach links. Vorlage: \(Int(ItalicHand.slantDegrees))° nach rechts.")
         }
-        if slantDeviation > 12 {
+        if slantDeviation > (HandStyle.leftHanded ? 16 : 12) {
             h.append("Neigung schwankt stark (±\(Int(slantDeviation))°). Abstriche parallel zu den Hilfslinien.")
         }
         if h.isEmpty { h.append("Sauber – Reihenfolge, Richtung und Druck passen.") }
@@ -200,7 +209,10 @@ enum StrokeAnalyzer {
                 var j = i + 1
                 while j < pts.count && pts[j].y >= pts[j - 1].y { j += 1 }
                 let dy = pts[j - 1].y - pts[i].y
-                if dy > xh * 0.45 {
+                // Only near-straight downstrokes: curves (o, c, s) would inflate the spread.
+                let chord = hypot(pts[j - 1].x - pts[i].x, dy)
+                let arc = ItalicHand.pathLength(Array(pts[i..<j]))
+                if dy > xh * 0.45, arc > 0, chord / arc > 0.92 {
                     let dx = pts[i].x - pts[j - 1].x
                     angles.append(atan2(Double(dx), Double(dy)) * 180 / .pi)
                 }
@@ -208,9 +220,12 @@ enum StrokeAnalyzer {
             }
         }
         if !angles.isEmpty {
-            let mean = angles.reduce(0, +) / Double(angles.count)
-            fb.slantDegrees = mean
-            fb.slantDeviation = sqrt(angles.map { pow($0 - mean, 2) }.reduce(0, +) / Double(angles.count))
+            // Median and scaled median absolute deviation: a few outliers (connectors, flourishes,
+            // a turned iPad shifting the whole set) must not read as "unsteady slant".
+            let sorted = angles.sorted()
+            let median = percentile(sorted, 0.5)
+            fb.slantDegrees = median
+            fb.slantDeviation = percentile(angles.map { abs($0 - median) }.sorted(), 0.5) * 1.4826
         }
         return fb
     }

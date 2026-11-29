@@ -56,6 +56,22 @@ enum TextRecognizer {
         return max(0, 1 - Double(dist) / Double(max(x.count, y.count)))
     }
 
+    /// Target words that were not read as written, paired with what the recognizer read in their place.
+    static func misreadWords(target: String, recognized: String) -> [(expected: String, read: String?)] {
+        func norm(_ w: Substring) -> String { w.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let t = target.split(whereSeparator: \.isWhitespace).filter { !norm($0).isEmpty }
+        let r = recognized.split(whereSeparator: \.isWhitespace).filter { !norm($0).isEmpty }
+        if t.count == r.count {
+            return zip(t, r).compactMap { norm($0) == norm($1) ? nil : (String($0), String($1)) }
+        }
+        var pool = r.map(norm)
+        var out: [(expected: String, read: String?)] = []
+        for w in t {
+            if let i = pool.firstIndex(of: norm(w)) { pool.remove(at: i) } else { out.append((String(w), nil)) }
+        }
+        return out
+    }
+
     /// Aligns target and recognized text (letters only) and reports per target letter whether it was read correctly.
     static func letterResults(target: String, recognized: String) -> [(letter: Character, correct: Bool)] {
         let x = Array(target.lowercased().filter(\.isLetter))

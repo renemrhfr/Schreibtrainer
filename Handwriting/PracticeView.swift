@@ -327,6 +327,7 @@ struct PracticeView: View {
             let text = await TextRecognizer.recognize(drawing)
             recognized = text
             fb.legibility = TextRecognizer.similarity(text, item.text)
+            fb.misreadWords = TextRecognizer.misreadWords(target: item.text, recognized: text)
             updateLetterStats(recognized: text)
         }
         feedback = fb
