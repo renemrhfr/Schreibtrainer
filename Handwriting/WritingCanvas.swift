@@ -20,6 +20,7 @@ final class TemplateStore {
 struct WritingCanvas: UIViewRepresentable {
     @Binding var drawing: PKDrawing
     var templateText: String?
+    var joined: Bool = false
     /// Number of template strokes to animate when `animateToken` changes (first repetition).
     var animateStrokeCount: Int = 0
     var animateToken: Int = 0
@@ -35,6 +36,7 @@ struct WritingCanvas: UIViewRepresentable {
 
         let guides = GuideView()
         guides.templateText = templateText
+        guides.joined = joined
         guides.onLayout = { [store] strokes in store.strokes = strokes }
         guides.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(guides)
@@ -80,8 +82,9 @@ struct WritingCanvas: UIViewRepresentable {
             canvas.drawing = drawing
         }
         guard let g = context.coordinator.guides else { return }
-        if g.templateText != templateText {
+        if g.templateText != templateText || g.joined != joined {
             g.templateText = templateText
+            g.joined = joined
             g.setNeedsDisplay()
         }
         if context.coordinator.lastAnimateToken != animateToken {
@@ -108,6 +111,7 @@ struct WritingCanvas: UIViewRepresentable {
 /// Ruled lines (ascender, x-height, baseline, descender), slant guides and the model-hand template.
 final class GuideView: UIView {
     var templateText: String?
+    var joined = false
     var onLayout: ([TemplateStroke]) -> Void = { _ in }
     private var strokes: [TemplateStroke] = []
     private var animationLayers: [CAShapeLayer] = []
@@ -168,7 +172,7 @@ final class GuideView: UIView {
         let maxLines = Int((bounds.height - ls * 0.75) / ls) + 1
         if let text = templateText, !text.isEmpty {
             strokes = ItalicHand.layout(text, width: bounds.width, xHeight: xh, lineSpacing: ls,
-                                        margin: Ruling.textMargin, maxLines: maxLines)
+                                        margin: Ruling.textMargin, maxLines: maxLines, joined: joined)
         } else {
             strokes = []
         }

@@ -106,7 +106,7 @@ enum Curriculum {
             Lesson(id: "c2", title: "Diagonal: A K M N V W X Y Z", tip: "Gleichmäßige Winkel, Spitzen sauber.", kind: .trace, source: .fixed("A K M N V W X Y Z")),
             Lesson(id: "c3", title: "Rund: B C D G J O P Q R S U", tip: "Runde Formen gegen den Uhrzeigersinn, Bögen voll ausschreiben.", kind: .trace, source: .fixed("B C D G J O P Q R S U")),
         ]),
-        LessonGroup(id: "joins", title: "4 · Verbindungen", lessons: [
+        LessonGroup(id: "joins", title: "4 · Verbindungen (Aufbau)", lessons: [
             Lesson(id: "j1", title: "Diagonal hoch", tip: "Aus dem Endhaken schräg hoch in den nächsten Buchstaben – ohne abzusetzen.", kind: .trace, source: .fixed("in un an im um am ai au")),
             Lesson(id: "j2", title: "Ins Oval", tip: "Verbindung bis oben, dann das Oval gegen den Uhrzeigersinn.", kind: .trace, source: .fixed("ad ag id ua ed eg ho ic")),
             Lesson(id: "j3", title: "Doppelte", tip: "Gleicher Abstand, gleiche Höhe, gleicher Winkel.", kind: .trace, source: .fixed("ll tt nn mm ee ill mitt")),
@@ -146,7 +146,7 @@ enum Curriculum {
         let steps: [Lesson] = [
             warmups[day % warmups.count],
             family,
-            joins[day % joins.count],
+            HandStyle.joined ? joins[day % joins.count] : families[(day + 3) % families.count].lesson,
             Lesson(id: "v1", title: "Wörter", tip: "Ohne Vorlage auf den Linien.", kind: .copy, source: .adaptiveWords(count: 5)),
             Lesson(id: "s1", title: "Satz", tip: "Ruhig und gleichmäßig. Lesbarkeit vor Tempo.", kind: .copy, source: .sentence(WordBank.sentences)),
         ]

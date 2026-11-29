@@ -18,12 +18,21 @@ struct TemplateStroke {
     var isJoin: Bool
 }
 
-/// Semi-joined italic handwriting model (in the tradition of Getty-Dubay / Barchowsky italic).
+/// User preference: model hand with or without joins (chapter IV always joins).
+enum HandStyle {
+    static let key = "joinedHand"
+    static var joined: Bool { UserDefaults.standard.bool(forKey: key) }
+}
+
+/// Print-italic handwriting model: separate letters with small exit hooks, slightly slanted.
+/// Joins are optional (in the tradition of Getty-Dubay / Barchowsky italic).
 enum ItalicHand {
-    static let slantDegrees: CGFloat = 7
+    static let slantDegrees: CGFloat = 5
     static var slant: CGFloat { slantDegrees * .pi / 180 }
-    static let letterGap: CGFloat = 0.14
-    static let spaceWidth: CGFloat = 0.9
+    /// Letters are drawn a bit wider and rounder than a calligraphic italic.
+    static let widthScale: CGFloat = 1.15
+    static let letterGap: CGFloat = 0.2
+    static let spaceWidth: CGFloat = 0.8
 
     static let glyphs: [Character: Glyph] = build()
 
@@ -54,17 +63,17 @@ enum ItalicHand {
     /// Extra room before a joined letter so the join rises as a visible diagonal.
     static let joinExtra: CGFloat = 0.28
 
-    static func joins(_ prev: Character?, _ ch: Character) -> Bool {
-        guard let prev, let g = glyphs[prev], g.joinsOut, ch.isLowercase, glyphs[ch] != nil else { return false }
+    static func joins(_ prev: Character?, _ ch: Character, joined: Bool) -> Bool {
+        guard joined, let prev, let g = glyphs[prev], g.joinsOut, ch.isLowercase, glyphs[ch] != nil else { return false }
         return true
     }
 
-    static func wordWidth<S: StringProtocol>(_ word: S) -> CGFloat {
+    static func wordWidth<S: StringProtocol>(_ word: S, joined: Bool = HandStyle.joined) -> CGFloat {
         var w: CGFloat = 0
         var prev: Character?
         for (i, ch) in word.enumerated() {
             if i > 0 { w += letterGap }
-            if joins(prev, ch) { w += joinExtra }
+            if joins(prev, ch, joined: joined) { w += joinExtra }
             w += glyphs[ch]?.width ?? spaceWidth
             prev = glyphs[ch] == nil ? nil : ch
         }
@@ -73,12 +82,12 @@ enum ItalicHand {
 
     /// Lays out text on ruled lines (first baseline at 0.75 × lineSpacing), wrapping at word boundaries.
     static func layout(_ text: String, width: CGFloat, xHeight xh: CGFloat, lineSpacing: CGFloat,
-                       margin: CGFloat, maxLines: Int = .max) -> [TemplateStroke] {
+                       margin: CGFloat, maxLines: Int = .max, joined: Bool = HandStyle.joined) -> [TemplateStroke] {
         let available = (width - 2 * margin) / xh - 1   // keep slant overhang inside the ruling
         var lines: [[Substring]] = [[]]
         var lineWidth: CGFloat = 0
         for word in text.split(separator: " ") {
-            let ww = wordWidth(word)
+            let ww = wordWidth(word, joined: joined)
             let add = (lines[lines.count - 1].isEmpty ? 0 : spaceWidth) + ww
             if lineWidth + add > available, !lines[lines.count - 1].isEmpty {
                 lines.append([word]); lineWidth = ww
@@ -102,9 +111,10 @@ enum ItalicHand {
                 for (ci, ch) in word.enumerated() {
                     if ci > 0 { cursor += letterGap }
                     guard let g = glyphs[ch] else { cursor += spaceWidth; prevExit = nil; prev = nil; continue }
-                    if joins(prev, ch) { cursor += joinExtra }
+                    let joinsHere = joins(prev, ch, joined: joined)
+                    if joinsHere { cursor += joinExtra }
                     prev = ch
-                    if let exit = prevExit, ch.isLowercase, let first = g.strokes.first?.first {
+                    if joinsHere, let exit = prevExit, let first = g.strokes.first?.first {
                         let target = CGPoint(x: first.x + cursor, y: first.y)
                         result.append(TemplateStroke(points: sampleLine(exit, target).map(map), line: li, isJoin: true))
                     }
@@ -121,8 +131,8 @@ enum ItalicHand {
     }
 
     /// Number of lines `text` needs at the given width.
-    static func lineCount(_ text: String, width: CGFloat, xHeight: CGFloat, margin: CGFloat) -> Int {
-        let strokes = layout(text, width: width, xHeight: xHeight, lineSpacing: 100, margin: margin)
+    static func lineCount(_ text: String, width: CGFloat, xHeight: CGFloat, margin: CGFloat, joined: Bool = HandStyle.joined) -> Int {
+        let strokes = layout(text, width: width, xHeight: xHeight, lineSpacing: 100, margin: margin, joined: joined)
         return (strokes.map(\.line).max() ?? 0) + 1
     }
 
@@ -254,6 +264,10 @@ enum ItalicHand {
             let dots = parse("M \(x1) \(y) L \(x1 + 0.01) \(y + 0.04)|M \(x2) \(y) L \(x2 + 0.01) \(y + 0.04)")
             g[Character(u)] = Glyph(width: b.width, strokes: b.strokes + dots, joinsOut: b.joinsOut)
         }
-        return g
+        return g.mapValues { glyph in
+            Glyph(width: glyph.width * widthScale,
+                  strokes: glyph.strokes.map { $0.map { CGPoint(x: $0.x * widthScale, y: $0.y) } },
+                  joinsOut: glyph.joinsOut)
+        }
     }
 }

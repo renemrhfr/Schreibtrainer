@@ -39,6 +39,7 @@ struct ContentView: View {
 struct TableOfContents: View {
     @Binding var selection: Destination?
     @Binding var showProgress: Bool
+    @AppStorage(HandStyle.key) private var joined = false
 
     var body: some View {
         ScrollView {
@@ -58,9 +59,16 @@ struct TableOfContents: View {
 
                 VitruvianSketch()
                     .frame(height: 84)
-                    .boil(amplitude: 1.6, scale: 10)
+                    .boil(amplitude: 1.0, scale: 12)
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 14)
+
+                Picker("Schriftstil", selection: $joined) {
+                    Text("Unverbunden").tag(false)
+                    Text("Mit Verbindungen").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.bottom, 18)
 
                 todayCard.padding(.bottom, 28)
 
@@ -102,7 +110,7 @@ struct TableOfContents: View {
         let selected = selection == .session
         return Button { selection = .session } label: {
             HStack(spacing: 14) {
-                Image(systemName: "sun.max.fill").font(.title2).foregroundStyle(Theme.accent)
+                Image(systemName: "sun.max.fill").font(.title2).foregroundStyle(Theme.accent).boil(amplitude: 0.8, scale: 7)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Tageseinheit").font(Theme.serif(.headline, weight: .semibold))
                     Text("10 Minuten · nach deinen Schwächen zusammengestellt")
@@ -113,8 +121,8 @@ struct TableOfContents: View {
             }
             .padding(16)
             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? Theme.accent : Theme.ink.opacity(0.12), lineWidth: selected ? 2 : 1))
-            .boil(amplitude: 1.1, scale: 16)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? Theme.accent : Theme.ink.opacity(0.25), lineWidth: selected ? 2 : 1.2)
+                .boil(amplitude: 0.9, scale: 16))
             .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
             .rotationEffect(.degrees(-1))
         }
@@ -127,7 +135,6 @@ struct TableOfContents: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(numeral).font(Theme.serif(.title3, weight: .bold)).foregroundStyle(Theme.accent)
-                    .boil(amplitude: 0.9, scale: 6)
                     .frame(minWidth: 30, alignment: .leading)
                 Text(parts.last ?? "").font(Theme.serif(.headline, weight: .semibold))
             }
@@ -252,7 +259,7 @@ private struct EmptyPage: View {
     var body: some View {
         VStack(spacing: 28) {
             VStack(spacing: 12) {
-                Image(systemName: "pencil.and.scribble").font(.system(size: 52)).foregroundStyle(Theme.accent).boil(amplitude: 1.8, scale: 9).sway()
+                Image(systemName: "pencil.and.scribble").font(.system(size: 52)).foregroundStyle(Theme.accent).boil(amplitude: 1.1, scale: 10).sway()
                 Text("Schlag eine Übung auf").font(Theme.serif(.title, weight: .semibold)).foregroundStyle(Theme.ink)
                 Text("Am besten jeden Tag mit der Tageseinheit beginnen.").font(Theme.serif(.body).italic())
                     .foregroundStyle(Theme.inkSoft)
@@ -275,8 +282,8 @@ private struct EmptyPage: View {
             .padding(18)
             .frame(maxWidth: 520, alignment: .leading)
             .background(Theme.paper.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.accent.opacity(0.5), lineWidth: 1.2))
-            .boil(amplitude: 1.1, scale: 18)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.accent.opacity(0.5), lineWidth: 1.2)
+                .boil(amplitude: 0.9, scale: 18))
             .rotationEffect(.degrees(0.8))
         }
         .padding(32)

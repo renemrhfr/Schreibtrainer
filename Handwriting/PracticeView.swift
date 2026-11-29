@@ -46,6 +46,10 @@ struct PracticeView: View {
     @State private var rounds: [SpeedRound] = []
     @State private var speaker = Speaker()
     @State private var stampCount = 0
+    @AppStorage(HandStyle.key) private var joinedPreference = false
+
+    /// Chapter IV practises joins; everywhere else your chosen style applies.
+    private var joined: Bool { item.lessonID.hasPrefix("j") || joinedPreference }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,6 +57,7 @@ struct PracticeView: View {
             if item.kind != .trace { modelArea }
             WritingCanvas(drawing: $drawing,
                           templateText: item.kind == .trace ? repeated(item.text) : nil,
+                          joined: joined,
                           animateStrokeCount: firstRepetitionStrokes,
                           animateToken: animateToken,
                           store: store,
@@ -120,7 +125,7 @@ struct PracticeView: View {
             Text(item.tip).font(Theme.serif(.callout).italic()).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent).boil(amplitude: 1, scale: 6)
+            Image(systemName: "lightbulb.fill").foregroundStyle(Theme.accent).boil(amplitude: 0.7, scale: 6)
         }
     }
 
@@ -140,7 +145,7 @@ struct PracticeView: View {
                     .buttonStyle(.bordered)
             }
             if showText {
-                ModelTextView(text: item.text)
+                ModelTextView(text: item.text, joined: joined)
             } else {
                 Text("Text verborgen – schreib, was du hörst.")
                     .foregroundStyle(.secondary)
@@ -165,8 +170,8 @@ struct PracticeView: View {
                 Text("\(fb.score)").font(.system(size: 46, weight: .bold, design: .serif))
                     .foregroundStyle(Theme.accent)
                     .frame(width: 92, height: 92)
-                    .overlay(Circle().stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, dash: [9, 3])))
-                    .boil(amplitude: 1.6, scale: 9)
+                    .overlay(Circle().stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, dash: [9, 3]))
+                        .boil(amplitude: 1.0, scale: 10))
                     .rotationEffect(.degrees(-8))
                     .wobble(trigger: stampCount)
                 Text("Punkte").font(Theme.serif(.caption).italic()).foregroundStyle(Theme.inkSoft)
@@ -180,6 +185,7 @@ struct PracticeView: View {
                     if let leg = fb.legibility { stat("Lesbarkeit", "\(Int(leg * 100)) %") }
                     stat("Strichfluss", "\(Int(fb.flowScore)) %")
                     stat("Tempo", String(format: "%.1f Buchst./s", fb.lettersPerSecond))
+                    if let r = fb.spacingRatio { stat("Wortabstand", String(format: "%.1f× Buchstabenabstand", r)) }
                     stat("Neigung", "\(Int(fb.slantDegrees))° ±\(Int(fb.slantDeviation))")
                     if let base = baseline.pressureP95 {
                         stat("Druck", "\(Int(fb.pressureP95 / base * 100)) % deiner Basis")
@@ -230,7 +236,7 @@ struct PracticeView: View {
     }
 
     private var firstRepetitionStrokes: Int {
-        ItalicHand.layout(item.text, width: 100_000, xHeight: Ruling.xHeight, lineSpacing: Ruling.lineSpacing, margin: 0).count
+        ItalicHand.layout(item.text, width: 100_000, xHeight: Ruling.xHeight, lineSpacing: Ruling.lineSpacing, margin: 0, joined: joined).count
     }
 
     private func clear() {
@@ -273,7 +279,8 @@ struct PracticeView: View {
     private func evaluate() async {
         evaluating = true
         defer { evaluating = false }
-        var fb = StrokeAnalyzer.analyze(drawing, template: item.kind == .trace ? store.strokes : nil)
+        var fb = StrokeAnalyzer.analyze(drawing, template: item.kind == .trace ? store.strokes : nil,
+                                        expectedWords: item.kind == .trace ? nil : item.text.split(separator: " ").count)
         if item.kind != .trace {
             let text = await TextRecognizer.recognize(drawing)
             recognized = text
@@ -385,14 +392,15 @@ struct MeterBar: View {
 
 struct ModelTextView: View {
     let text: String
+    var joined = false
     var xHeight: CGFloat = 13
     @State private var width: CGFloat = 600
 
     var body: some View {
         let ls = xHeight * 3.4
-        let lines = ItalicHand.lineCount(text, width: width, xHeight: xHeight, margin: 6)
+        let lines = ItalicHand.lineCount(text, width: width, xHeight: xHeight, margin: 6, joined: joined)
         Canvas { ctx, size in
-            for s in ItalicHand.layout(text, width: size.width, xHeight: xHeight, lineSpacing: ls, margin: 6) where s.points.count > 1 {
+            for s in ItalicHand.layout(text, width: size.width, xHeight: xHeight, lineSpacing: ls, margin: 6, joined: joined) where s.points.count > 1 {
                 var p = Path()
                 p.addLines(s.points)
                 ctx.stroke(p, with: .color(.primary), style: StrokeStyle(lineWidth: xHeight * 0.13, lineCap: .round, lineJoin: .round))

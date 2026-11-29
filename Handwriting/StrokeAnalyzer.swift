@@ -20,6 +20,8 @@ struct WritingFeedback {
     var lettersPerSecond = 0.0
     /// Copy/dictation lessons: share of characters the on-device recognizer read correctly.
     var legibility: Double?
+    /// Typical gap between words divided by typical gap between letters (model hand: about 4).
+    var spacingRatio: Double?
 
     /// Form: 0 x-heights deviation = 100, half an x-height or more = 0.
     var formScore: Double? { formDeviation.map { max(0, 1 - $0 / 0.5) * 100 } }
@@ -53,6 +55,9 @@ struct WritingFeedback {
         if let limit = baseline.speedLimit, lettersPerSecond > limit {
             h.append(String(format: "Schneller als dein Lesbarkeits-Tempo (%.1f statt max. %.1f Buchst./s).", lettersPerSecond, limit))
         }
+        if let r = spacingRatio, r < 2 {
+            h.append(String(format: "Wortlücken sind nur %.1f× so groß wie die Lücken zwischen Buchstaben. Buchstaben enger zusammen, zwischen Wörtern Platz für ein o.", r))
+        }
         if slantDegrees < -2 {
             h.append("Schrift kippt nach links. Vorlage: \(Int(ItalicHand.slantDegrees))° nach rechts.")
         } else if slantDeviation > 2 * Double(ItalicHand.slantDegrees) {
@@ -64,7 +69,7 @@ struct WritingFeedback {
 }
 
 enum StrokeAnalyzer {
-    static func analyze(_ drawing: PKDrawing, template: [TemplateStroke]?,
+    static func analyze(_ drawing: PKDrawing, template: [TemplateStroke]?, expectedWords: Int? = nil,
                         xHeight xh: CGFloat = Ruling.xHeight, lineSpacing ls: CGFloat = Ruling.lineSpacing) -> WritingFeedback {
         var fb = WritingFeedback()
         let strokes = drawing.strokes
@@ -144,6 +149,37 @@ enum StrokeAnalyzer {
             }
             if !deviations.isEmpty {
                 fb.formDeviation = Double(deviations.reduce(0, +) / CGFloat(deviations.count) / xh)
+            }
+        }
+
+        // Word vs. letter spacing: merge each line's ink into horizontal clusters and compare the gaps.
+        if let words = expectedWords, words >= 2 {
+            var ranges: [Int: [(CGFloat, CGFloat)]] = [:]
+            for stroke in strokes {
+                let b = stroke.renderBounds
+                guard max(b.width, b.height) > xh * 0.35 else { continue }   // ignore dots
+                let line = Int(floor((b.midY - ls * 0.75 + ls * 0.6) / ls))
+                ranges[line, default: []].append((b.minX, b.maxX))
+            }
+            var gaps: [CGFloat] = []
+            for (_, rs) in ranges {
+                var clusters: [(CGFloat, CGFloat)] = []
+                for r in rs.sorted(by: { $0.0 < $1.0 }) {
+                    if let last = clusters.last, r.0 <= last.1 {
+                        clusters[clusters.count - 1].1 = max(last.1, r.1)
+                    } else {
+                        clusters.append(r)
+                    }
+                }
+                for i in 1..<max(1, clusters.count) { gaps.append(clusters[i].0 - clusters[i - 1].1) }
+            }
+            let wordGaps = words - ranges.count
+            if wordGaps > 0, gaps.count >= wordGaps + 3 {
+                let sorted = gaps.sorted(by: >)
+                let wordMedian = sorted[wordGaps / 2]
+                let letters = Array(sorted.dropFirst(wordGaps))
+                let letterMedian = letters[letters.count / 2]
+                if letterMedian > 0 { fb.spacingRatio = Double(wordMedian / letterMedian) }
             }
         }
 
